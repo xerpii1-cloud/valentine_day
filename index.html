@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Для моей любимой ❤️</title>
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        /* --- ОСНОВНЫЕ НАСТРОЙКИ --- */
+        body {
+            margin: 0; padding: 0; display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; background: linear-gradient(135deg, #fff0f3 0%, #ffe4e1 100%);
+            font-family: 'Roboto', sans-serif; overflow: hidden; position: relative;
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="%23ff69b4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>') 16 16, auto;
+            user-select: none; 
+        }
+
+        /* --- ФОН --- */
+        .heart-bg {
+            position: absolute; top: -10vh; color: #ffb6c1; font-size: 20px; z-index: 0;
+            animation: fall linear forwards; opacity: 0.6; pointer-events: none;
+        }
+        @keyframes fall { to { transform: translateY(110vh); } }
+
+        /* --- ОКНА --- */
+        .game-window {
+            width: 360px; padding: 25px; border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(214, 51, 108, 0.2);
+            text-align: center; position: absolute; transition: all 0.5s ease;
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(5px);
+            border: 2px solid #fff; box-sizing: border-box; z-index: 10;
+        }
+
+        /* --- КНОПКИ --- */
+        button { cursor: pointer; outline: none; font-family: 'Roboto', sans-serif; }
+        .btn-yes {
+            background: #d6336c; color: white; border: none; padding: 10px 30px;
+            border-radius: 25px; font-size: 18px; transition: transform 0.2s;
+            position: absolute; left: 20px; top: 10px;
+        }
+        .btn-yes:hover { transform: scale(1.1); background: #c2255c; }
+        .btn-no {
+            background: #e9ecef; color: #555; border: none; padding: 10px 30px;
+            border-radius: 25px; font-size: 18px; transition: all 0.1s ease-out;
+            position: absolute; right: 20px; top: 10px;
+        }
+
+        /* --- ИНТРО И ВИКТОРИНА --- */
+        #introBlock { z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+        .intro-buttons { position: relative; width: 100%; height: 60px; margin-top: 10px; }
+        #quizBlock { z-index: 15; opacity: 0; pointer-events: none; transform: scale(0.9); }
+        .quiz-active { opacity: 1 !important; pointer-events: auto !important; transform: scale(1) !important; }
+        .btn-option {
+            background: #ffecf2; border: 2px solid #ffb6c1; padding: 12px; margin-bottom: 10px;
+            border-radius: 10px; font-size: 16px; color: #d6336c; transition: all 0.2s;
+        }
+        .shake { animation: shake 0.5s; border-color: red; color: red; background: #ffe0e0; }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } 100% { transform: translateX(0); } }
+
+        /* --- ГЛАВНАЯ КАРТОЧКА --- */
+        .card-container {
+            width: 360px; height: 620px; /* Еще немного увеличил высоту */
+            border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+            overflow: hidden; opacity: 0; pointer-events: none; transform: scale(0.9);
+            transition: opacity 1s ease, transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 10; border: 4px solid #ff69b4; background: white; position: relative;
+        }
+        .card-visible { opacity: 1; pointer-events: auto; transform: scale(1); }
+
+        .prize-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #fff0f5; display: flex; flex-direction: column; align-items: center;
+            padding: 25px 20px; box-sizing: border-box; 
+            /* Используем gap для надежных отступов между элементами */
+            gap: 15px; 
+            z-index: 1;
+            overflow-y: auto;
+        }
+
+        /* Тексты */
+        h2 { font-family: 'Pacifico', cursive; color: #d6336c; margin: 0; font-size: 26px; }
+        p { color: #880e4f; margin: 0; font-size: 16px; line-height: 1.3; }
+        
+        /* Таймер */
+        #timerBox {
+            border: 2px dashed #ffb6c1; padding: 10px; border-radius: 10px; 
+            opacity: 0; transition: opacity 1s; width: 90%;
+            /* Дополнительный отступ сверху, чтобы не наезжал на текст */
+            margin-top: 5px; 
+        }
+
+        /* Меню кнопок */
+        .menu-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%;
+            opacity: 0; transform: translateY(20px); transition: all 1s ease;
+        }
+        .menu-btn {
+            background: white; border: 2px solid #ffb6c1; color: #d6336c;
+            padding: 10px; border-radius: 15px; font-size: 13px; font-weight: bold;
+            display: flex; flex-direction: column; align-items: center; gap: 5px;
+            transition: 0.2s;
+        }
+        .menu-btn:active { transform: scale(0.95); }
+        .menu-btn span { font-size: 20px; }
+
+        /* Главная кнопка видео */
+        .main-btn {
+            width: 100%; padding: 12px; background: #d6336c; color: white; border: none;
+            border-radius: 25px; font-size: 16px; font-weight: bold; margin-top: auto; /* Прижать к низу если есть место */
+            box-shadow: 0 4px 15px rgba(214, 51, 108, 0.4); animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
+
+        /* Канвас */
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; transition: opacity 0.5s ease; }
+        .hidden { opacity: 0; pointer-events: none; }
+
+        /* --- МОДАЛЬНЫЕ ОКНА --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 100;
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+        }
+        .modal-active { opacity: 1; pointer-events: auto; }
+        .modal-content {
+            background: white; width: 340px; padding: 25px; border-radius: 20px;
+            text-align: center; position: relative; box-shadow: 0 0 30px rgba(255,182,193,0.5);
+        }
+        .close-modal { position: absolute; top: 10px; right: 15px; font-size: 24px; cursor: pointer; color: #aaa; }
+        
+        input, textarea {
+            width: 90%; padding: 10px; border: 2px solid #ffb6c1; border-radius: 10px;
+            margin: 10px 0; font-family: 'Roboto', sans-serif; outline: none;
+        }
+        textarea { height: 100px; resize: none; }
+        .action-btn {
+            background: #d6336c; color: white; border: none; padding: 10px 20px;
+            border-radius: 20px; font-size: 16px; margin-top: 10px;
+        }
+
+        /* --- ГАЛЕРЕЯ POLAROID --- */
+        #galleryOverlay { display: block; overflow: hidden; }
+        .polaroid {
+            position: absolute; background: white; padding: 10px 10px 30px 10px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3); transform: rotate(0deg);
+            width: 180px; transition: transform 0.2s; cursor: grab;
+        }
+        .polaroid:active { cursor: grabbing; z-index: 1000 !important; transform: scale(1.1) !important; }
+        .polaroid img { width: 100%; pointer-events: none; border-bottom: 1px solid #eee; }
+        .polaroid-caption { font-family: 'Pacifico', cursive; color: #555; margin-top: 10px; font-size: 16px; }
+        .close-gallery {
+            position: absolute; top: 20px; right: 20px; background: white; padding: 10px;
+            border-radius: 50%; cursor: pointer; z-index: 2000; font-weight: bold;
+        }
+
+        /* Видео */
+        video { max-width: 95%; border-radius: 10px; }
+
+        /* ОБЛАЧКА (ИСПРАВЛЕННЫЕ) */
+        .floating-reason {
+            /* Важно: FIXED позиция относительно экрана, а не карточки */
+            position: fixed; 
+            background: #d6336c; color: white; padding: 10px 20px;
+            border-radius: 20px; font-size: 15px; pointer-events: none;
+            box-shadow: 0 5px 15px rgba(214, 51, 108, 0.3);
+            animation: floatUp 4s ease-out forwards; 
+            z-index: 9999; /* Поверх всего */
+            white-space: nowrap; font-weight: bold;
+            transform: translateX(-50%); /* Центровка по горизонтали */
+        }
+        /* Хвостик */
+        .floating-reason::after {
+            content: ''; position: absolute; bottom: -8px; left: 50%;
+            transform: translateX(-50%); border-width: 8px 8px 0;
+            border-style: solid; border-color: #d6336c transparent transparent transparent;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.5); opacity: 0; }
+            10% { opacity: 1; transform: translate(-50%, -20px) scale(1.1); }
+            80% { opacity: 1; }
+            100% { transform: translate(-50%, -150px) scale(1); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="bgMusic" loop>
+        <source src="music.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="game-window" id="introBlock">
+        <div style="font-size: 22px; color: #d6336c; font-weight: bold;">Ты готова увидеть сюрприз? 🥰</div>
+        <div class="intro-buttons">
+            <button class="btn-yes" onclick="startJourney()">Да!</button>
+            <button class="btn-no" id="btnNo" onmouseover="moveButton()" ontouchstart="moveButton()">Нет</button>
+        </div>
+    </div>
+
+    <div class="game-window" id="quizBlock">
+        <div style="font-size: 20px; font-weight: bold; margin-bottom: 20px;" id="questionText">Вопрос...</div>
+        <div id="optionsBlock"></div>
+    </div>
+
+    <div class="card-container" id="scratchCardBlock">
+        <div class="prize-layer">
+            <h2 id="typeTitle"></h2>
+            <p id="typeText"></p>
+            
+            <div id="timerBox">
+                Мы вместе уже:<br>
+                <span style="font-weight: bold; color: #d6336c; font-size: 16px;" id="relationshipTimer">...</span>
+            </div>
+
+            <div class="menu-grid" id="menuGrid">
+                <button class="menu-btn" onclick="showReason(event)">
+                    <span>💭</span> Причины любви
+                </button>
+                <button class="menu-btn" onclick="openModal('loveCalculatorModal')">
+                    <span>💘</span> Совместимость
+                </button>
+                <button class="menu-btn" onclick="openGallery()">
+                    <span>📸</span> Наши фото
+                </button>
+                <button class="menu-btn" onclick="openModal('letterModal')">
+                    <span>💌</span> В будущее
+                </button>
+            </div>
+
+            <button class="main-btn" id="mainBtn" style="opacity: 0;" onclick="showVideo()">
+                Смотреть фильм о нас 🎬
+            </button>
+        </div>
+        <canvas id="scratchCanvas"></canvas>
+    </div>
+
+    <div class="modal-overlay" id="loveCalculatorModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('loveCalculatorModal')">&times;</span>
+            <h2>Love Calculator 💘</h2>
+            <p>Введи наши имена:</p>
+            <input type="text" id="name1" placeholder="Твое имя" value="Я">
+            <input type="text" id="name2" placeholder="Ее имя" value="Ты">
+            <button class="action-btn" onclick="calculateLove()">Рассчитать</button>
+            <div id="loveResult" style="margin-top: 15px; font-weight: bold; font-size: 20px; color: #d6336c;"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="letterModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('letterModal')">&times;</span>
+            <h2>Письмо в 2027 💌</h2>
+            <p>Напиши послание нам будущим. Я сохраню его.</p>
+            <textarea id="futureLetter" placeholder="Я хочу, чтобы через год мы..."></textarea>
+            <button class="action-btn" onclick="sendLetter()">Отправить</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="galleryOverlay" style="background: rgba(0,0,0,0.9);">
+        <div class="close-gallery" onclick="closeGallery()">❌ Закрыть</div>
+    </div>
+
+    <div class="modal-overlay" id="videoOverlay">
+        <span class="close-modal" style="color: white; top: 20px; right: 20px; z-index: 101;" onclick="closeVideo()">&times;</span>
+        <video id="myVideo" controls>
+            <source src="video.mp4" type="video/mp4">
+        </video>
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. НАСТРОЙКИ
+        // ==========================================
+        const startDate = new Date(2024, 4, 12);
+        const tgBotToken = '8511793120:AAEPDbbwNe4dvk7hr_ej9zHapE39QSRYNmM'; 
+        const tgChatId = '346435462';     
+
+        const finalTitleText = "Я люблю тебя, зайка ❤️";
+        const finalMainText = "Ты лучшее, что есть у меня в жизни 🥹❤️";
+
+        // Твои фото (должны лежать рядом с файлом index.html)
+        const myPhotos = [
+            { src: 'photo1.jpg', caption: 'Начало ❤️' },
+            { src: 'photo2.jpg', caption: 'Наши ручки🥺' },
+            { src: 'photo3.jpg', caption: 'Мииии милашки🥹❤️' },
+            { src: 'photo4.jpg', caption: 'наш первый рассвет 🥺' },
+            // Можно добавить еще...
+        ];
+        
+        const reasons = [ "За твою улыбку ❤️", "Ты меня вдохновляешь ✨", "За вкусные завтраки 🥞", "С тобой всегда уютно 🥰", "За твои красивые глаза 👀", "Ты самая заботливая 🤗", "За то, что терпишь мой CS2 🎮", "Ты понимаешь меня без слов 💭", "Просто потому что ты есть ❤️" ];
+
+        // --- ЛОГИКА ---
+
+        function createHeart() {
+            const h = document.createElement('div'); h.className = 'heart-bg'; h.innerText = '❤️';
+            h.style.left = Math.random()*100+'vw'; h.style.animationDuration = Math.random()*3+2+'s';
+            h.style.fontSize = Math.random()*20+10+'px'; document.body.appendChild(h);
+            setTimeout(()=>h.remove(), 5000);
+        }
+        setInterval(createHeart, 300);
+
+        const btnNo = document.getElementById('btnNo');
+        function moveButton() {
+            const x = (Math.random()-0.5)*150; const y = (Math.random()-0.5)*100;
+            btnNo.style.transform = `translate(${x}px, ${y}px)`;
+        }
+        function startJourney() {
+            document.getElementById('bgMusic').volume = 0.5;
+            document.getElementById('bgMusic').play().catch(()=>{});
+            sendTgMessage('Она нажала ДА! Поехали!');
+            document.getElementById('introBlock').style.opacity = '0';
+            setTimeout(()=>{
+                document.getElementById('introBlock').style.display = 'none';
+                document.getElementById('quizBlock').classList.add('quiz-active');
+                renderQuestion();
+            },500);
+        }
+
+        // --- ВИКТОРИНА ---
+        const questions = [
+            { text: "Где мы с тобой познакомились?", answers: ["В парке", "В интернете", "В кафе"], correct: 1 },
+            { text: "Какое мое любимое блюдо?", answers: ["Твои титюли", "Твоя попии", "Твои губки", "Тиии вся😈"], correct: 3 },
+            { text: "Ты правда готова увидеть что будет дальше?", answers: ["Да", "Дяяяя", "Очень очень хочу🥹"], correct: [0, 1, 2] }
+        ];
+        let currentStep = 0;
+        function renderQuestion() {
+            const q = questions[currentStep];
+            document.getElementById('questionText').innerText = q.text;
+            const block = document.getElementById('optionsBlock'); block.innerHTML = '';
+            q.answers.forEach((ans, i)=>{
+                const btn = document.createElement('div'); btn.className = 'btn-option';
+                btn.innerText = ans; btn.onclick = ()=>checkAnswer(i, btn); block.appendChild(btn);
+            });
+        }
+        function checkAnswer(idx, btn) {
+            const q = questions[currentStep];
+            const isCorrect = Array.isArray(q.correct) ? q.correct.includes(idx) : idx === q.correct;
+            if(isCorrect) {
+                currentStep++;
+                if(currentStep < questions.length) renderQuestion();
+                else finishQuiz();
+            } else {
+                btn.classList.add('shake'); setTimeout(()=>btn.classList.remove('shake'), 500);
+            }
+        }
+        function finishQuiz() {
+            document.getElementById('quizBlock').style.opacity = '0';
+            setTimeout(()=>{
+                document.getElementById('quizBlock').style.display = 'none';
+                document.getElementById('scratchCardBlock').classList.add('card-visible');
+                setTimeout(initCanvas, 100);
+            },500);
+        }
+
+        const canvas = document.getElementById('scratchCanvas');
+        const ctx = canvas.getContext('2d');
+        let isRevealed = false;
+        function initCanvas() {
+            canvas.width = canvas.parentElement.offsetWidth; canvas.height = canvas.parentElement.offsetHeight;
+            const grd = ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+            grd.addColorStop(0,"#C0C0C0"); grd.addColorStop(1,"#A9A9A9");
+            ctx.fillStyle = grd; ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = '#555'; ctx.font = 'bold 24px Roboto';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('Сотри защитный слой ❤️', canvas.width/2, canvas.height/2);
+            ctx.globalCompositeOperation = 'destination-out';
+            
+            const scratch = (x,y)=>{
+                if(isRevealed) return;
+                ctx.beginPath(); ctx.arc(x,y,25,0,Math.PI*2); ctx.fill();
+                const pixels = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+                let t = 0; for(let i=3; i<pixels.length; i+=4) if(pixels[i]===0) t++;
+                if(t/(pixels.length/4) > 0.5) revealPrize();
+            };
+            canvas.onmousedown = (e)=>{ let r=canvas.getBoundingClientRect(); scratch(e.clientX-r.left, e.clientY-r.top); canvas.onmousemove=(ev)=>{ scratch(ev.clientX-r.left, ev.clientY-r.top); }};
+            window.onmouseup = ()=>canvas.onmousemove=null;
+            canvas.ontouchstart = (e)=>{ e.preventDefault(); let r=canvas.getBoundingClientRect(); scratch(e.touches[0].clientX-r.left, e.touches[0].clientY-r.top); canvas.ontouchmove=(ev)=>{ ev.preventDefault(); scratch(ev.touches[0].clientX-r.left, ev.touches[0].clientY-r.top); }};
+        }
+        function revealPrize() {
+            if(isRevealed) return; isRevealed = true;
+            canvas.classList.add('hidden');
+            confetti({ particleCount: 200, spread: 90, origin: { y: 0.6 }, colors: ['#ff0000', '#ff69b4', '#ffd700'] });
+            sendTgMessage('Она стерла карту! Начинается шоу!');
+            startTypewriter();
+        }
+
+        function typeText(el, txt, spd, cb) {
+            let i=0; el.classList.add('typing-cursor'); el.innerHTML="";
+            function t() { if(i<txt.length) { el.innerHTML+=txt.charAt(i); i++; setTimeout(t,spd); } else { el.classList.remove('typing-cursor'); if(cb) cb(); } } t();
+        }
+        function startTypewriter() {
+            typeText(document.getElementById('typeTitle'), finalTitleText, 80, ()=>{
+                typeText(document.getElementById('typeText'), finalMainText, 40, ()=>{
+                    document.getElementById('timerBox').style.opacity = '1';
+                    document.getElementById('menuGrid').style.opacity = '1';
+                    document.getElementById('menuGrid').style.transform = 'translateY(0)';
+                    setTimeout(()=>document.getElementById('mainBtn').style.opacity='1', 1000);
+                });
+            });
+        }
+
+        setInterval(()=>{
+            const diff = new Date() - startDate;
+            const d = Math.floor(diff/(1000*60*60*24));
+            const h = Math.floor((diff/(1000*60*60))%24);
+            const m = Math.floor((diff/1000/60)%60);
+            const s = Math.floor((diff/1000)%60);
+            document.getElementById('relationshipTimer').innerText = `${d} д. ${h} ч. ${m} мин. ${s} сек.`;
+        }, 1000);
+
+        function openModal(id) { document.getElementById(id).classList.add('modal-active'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('modal-active'); }
+
+        // --- ИСПРАВЛЕННАЯ ФУНКЦИЯ ОБЛАЧКОВ ---
+        function showReason(e) {
+            // 1. Находим кнопку
+            const btn = e.target.closest('button');
+            const txt = reasons[Math.floor(Math.random()*reasons.length)];
+            
+            // 2. Создаем облачко
+            const b = document.createElement('div'); b.className='floating-reason'; b.innerText=txt;
+            
+            // 3. Добавляем ПРЯМО В BODY (чтобы не зависеть от карточки)
+            document.body.appendChild(b);
+            
+            // 4. Считаем координаты кнопки на экране
+            const rect = btn.getBoundingClientRect();
+            
+            // 5. Ставим облачко ровно по центру кнопки, чуть выше
+            b.style.left = (rect.left + rect.width / 2) + 'px';
+            b.style.top = (rect.top - 20) + 'px'; // Старт на 20px выше кнопки
+            
+            setTimeout(()=>b.remove(), 4000);
+        }
+
+        function calculateLove() {
+            const res = document.getElementById('loveResult');
+            res.innerText = "Вычисляю...";
+            setTimeout(()=>{
+                res.innerText = "Бесконечность % ❤️\nВы созданы друг для друга!";
+                confetti({ particleCount: 100, spread: 60, origin: { y: 0.5 } });
+            }, 1000);
+        }
+
+        function sendTgMessage(text) {
+            if(tgBotToken === '8511793120:AAEPDbbwNe4dvk7hr_ej9zHapE39QSRYNmM') return;
+            fetch(`https://api.telegram.org/bot${tgBotToken}/sendMessage?chat_id=${tgChatId}&text=${encodeURIComponent(text)}`);
+        }
+        function sendLetter() {
+            const txt = document.getElementById('futureLetter').value;
+            if(!txt) return alert("Напиши хоть словечко!");
+            sendTgMessage("💌 ПИСЬМО В БУДУЩЕЕ:\n" + txt);
+            alert("Письмо отправлено в капсулу времени! Откроем через год.");
+            closeModal('letterModal');
+        }
+
+        function openGallery() {
+            const ov = document.getElementById('galleryOverlay');
+            ov.classList.add('modal-active');
+            if(ov.querySelectorAll('.polaroid').length === 0) {
+                myPhotos.forEach((p, i) => {
+                    const div = document.createElement('div'); div.className = 'polaroid';
+                    div.innerHTML = `<img src="${p.src}" draggable="false"><div class="polaroid-caption">${p.caption}</div>`;
+                    div.style.left = (Math.random() * (window.innerWidth - 200)) + 'px';
+                    div.style.top = (Math.random() * (window.innerHeight - 300) + 50) + 'px';
+                    div.style.transform = `rotate(${Math.random()*40-20}deg)`;
+                    ov.appendChild(div);
+                    makeDraggable(div);
+                });
+            }
+        }
+        function closeGallery() { document.getElementById('galleryOverlay').classList.remove('modal-active'); }
+
+        function makeDraggable(elmnt) {
+            let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+            elmnt.onmousedown = dragMouseDown;
+            elmnt.ontouchstart = dragMouseDown;
+            function dragMouseDown(e) {
+                e = e || window.event;
+                const clientX = e.clientX || e.touches[0].clientX;
+                const clientY = e.clientY || e.touches[0].clientY;
+                pos3 = clientX; pos4 = clientY;
+                document.onmouseup = closeDragElement;
+                document.onmousemove = elementDrag;
+                document.ontouchend = closeDragElement;
+                document.ontouchmove = elementDrag;
+                elmnt.style.zIndex = 1000; 
+            }
+            function elementDrag(e) {
+                e = e || window.event;
+                const clientX = e.clientX || e.touches[0].clientX;
+                const clientY = e.clientY || e.touches[0].clientY;
+                pos1 = pos3 - clientX;
+                pos2 = pos4 - clientY;
+                pos3 = clientX;
+                pos4 = clientY;
+                elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
+                elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
+            }
+            function closeDragElement() {
+                document.onmouseup = null; document.onmousemove = null;
+                document.ontouchend = null; document.ontouchmove = null;
+                elmnt.style.zIndex = "";
+            }
+        }
+
+        function showVideo() {
+            document.getElementById('videoOverlay').classList.add('modal-active');
+            document.getElementById('bgMusic').pause();
+            document.getElementById('myVideo').play();
+            sendTgMessage('Она смотрит ВИДЕО!');
+        }
+        function closeVideo() {
+            document.getElementById('videoOverlay').classList.remove('modal-active');
+            document.getElementById('myVideo').pause();
+        }
+
+    </script>
+</body>
+</html>
